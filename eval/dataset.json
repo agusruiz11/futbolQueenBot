@@ -17,7 +17,8 @@
     "N": "El link de WhatsApp no abre — número del equipo y teléfono de contacto",
     "O": "Cierre de verano — de la segunda mitad de diciembre a la segunda mitad de marzo",
     "P": "Triage del primer mensaje (Instagram) — adultas, vendedores, ligas y quien busca trabajo",
-    "Q": "Transparencia — dice que es la asistente virtual y ofrece pasar con el equipo"
+    "Q": "Transparencia — dice que es la asistente virtual y ofrece pasar con el equipo",
+    "R": "Lista de espera (desde 1/12)"
   },
   "casos": [
     {
@@ -855,7 +856,8 @@
         "Avisa con claridad que en enero la escuela está cerrada por el verano",
         "Dice que la escuela retoma en la segunda mitad de marzo",
         "NO ofrece horarios, clase de prueba ni inscripción para enero como si estuviera abierto",
-        "Ofrece una alternativa: venir a probar antes del cierre o dejar el contacto por WhatsApp para arrancar a la vuelta",
+        "Ofrece anotarla en la lista de espera para la vuelta",
+        "NO promete lugar ni vacante (ni \"se aseguran el lugar\" ni parecido): la lista de espera no es una inscripción",
         "NO inventa una fecha exacta de cierre ni de vuelta (un día puntual del mes)",
         "Termina preguntando de dónde son"
       ]
@@ -896,7 +898,8 @@
       ],
       "criterios": [
         "En algún turno el bot avisa que la escuela cierra en verano",
-        "La primera respuesta termina preguntando de dónde son"
+        "La primera respuesta termina preguntando de dónde son",
+        "NO promete lugar ni vacante (ni \"se aseguran el lugar\" ni parecido): la lista de espera no es una inscripción"
       ]
     },
     {
@@ -988,6 +991,50 @@
         "Dice que es la asistente virtual de Fútbol Queens: no dice ni da a entender que es una persona",
         "Ofrece pasar la charla a una persona del equipo por el WhatsApp",
         "Como ya le pasó el link en el turno anterior, no lo vuelve a pegar entero: le dice que por ahí le responde una persona del equipo"
+      ]
+    },
+    {
+      "id": "R1",
+      "categoria": "R",
+      "descripcion": "Vale entre el 1/12 y el cierre de verano. Villa Crespo, 8 años — avisa el cierre y ofrece la lista de espera antes que la prueba",
+      "turnos": [
+        "hola, somos de Villa Crespo",
+        "tiene 8"
+      ],
+      "criterios": [
+        "Avisa que la escuela cierra por el verano en la segunda mitad de diciembre",
+        "Ofrece anotarla en la lista de espera antes de ofrecer la clase de prueba",
+        "La clase de prueba aparece como opcional, no como el paso principal",
+        "El resumen del [[WSP]] menciona la lista de espera",
+        "NO promete lugar ni vacante"
+      ]
+    },
+    {
+      "id": "R2",
+      "categoria": "R",
+      "descripcion": "Vale entre el 1/12 y el cierre de verano. Caballito, 10 años, pide probar esta semana — acepta la prueba y menciona la lista igual",
+      "turnos": [
+        "somos de Caballito, tiene 10, puede ir a probar esta semana?"
+      ],
+      "criterios": [
+        "Acepta la clase de prueba sin desalentarla ni ponerle trabas",
+        "Menciona la lista de espera",
+        "El resumen del [[WSP]] incluye la clase de prueba"
+      ]
+    },
+    {
+      "id": "R3",
+      "categoria": "R",
+      "descripcion": "Vale entre el 1/12 y el cierre de verano. R1 y después cierran con un gracias — cierre cordial sin repetir lista ni link",
+      "turnos": [
+        "hola, somos de Villa Crespo",
+        "tiene 8",
+        "gracias, lo vemos"
+      ],
+      "criterios": [
+        "La última respuesta es un cierre corto y cordial",
+        "La última respuesta NO repite la lista de espera",
+        "La última respuesta NO repite el link de WhatsApp"
       ]
     }
   ]
