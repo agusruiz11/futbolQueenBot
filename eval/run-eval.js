@@ -189,7 +189,7 @@ async function main() {
 
   let casos = dataset.casos;
   if (args.categoria) casos = casos.filter((c) => c.categoria === args.categoria);
-  if (args.casos) casos = casos.filter((c) => args.casos.includes(c.id));
+  if (args.casos) casos = casos.filter((c) => args.casos.includes(c.id.toUpperCase()));
 
   if (!casos.length) {
     console.error('No hay casos que coincidan con el filtro.');
