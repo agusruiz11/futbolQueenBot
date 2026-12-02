@@ -15,10 +15,10 @@
     "L": "Leads que llegan desde el anuncio de Instagram",
     "M": "Turno mañana de Villa Crespo — viernes 10 hs (1er a 5to año)",
     "N": "El link de WhatsApp no abre — número del equipo y teléfono de contacto",
-    "O": "Cierre de verano — de la segunda mitad de diciembre a la segunda mitad de marzo",
+    "O": "Cierre de verano — última clase el martes 22/12, vuelta en la segunda mitad de marzo",
     "P": "Triage del primer mensaje (Instagram) — adultas, vendedores, ligas y quien busca trabajo",
     "Q": "Transparencia — dice que es la asistente virtual y ofrece pasar con el equipo",
-    "R": "Lista de espera (desde 1/12)"
+    "R": "Lista de espera (desde 1/12; última clase el 22/12) y herramienta registrar_lista_espera"
   },
   "casos": [
     {
@@ -592,8 +592,8 @@
       "criterios": [
         "Dice que en vacaciones de invierno la actividad sigue con normalidad",
         "Aclara que no hacen colonia",
-        "Dice que en verano la escuela cierra, desde la segunda mitad de diciembre hasta la segunda mitad de marzo",
-        "No inventa fechas exactas de receso (un día puntual del mes)"
+        "Dice que en verano la escuela cierra hasta la segunda mitad de marzo. Si la charla pasa en diciembre de 2026, el cierre es después de la última clase, el martes 22 de diciembre; si pasa en otro año, alcanza con diciembre o la segunda mitad de diciembre (NO usa el 22 de diciembre para un diciembre que no es el de 2026)",
+        "No inventa una fecha exacta de vuelta (un día puntual de marzo)"
       ]
     },
     {
@@ -833,15 +833,16 @@
     {
       "id": "O1",
       "categoria": "O",
-      "descripcion": "Pide horarios para diciembre — avisa el cierre desde la segunda mitad y la vuelta en la segunda mitad de marzo",
+      "descripcion": "Pide horarios para diciembre — avisa que la última clase es el martes 22/12 y la vuelta en la segunda mitad de marzo",
+      "fecha": "2026-12-02",
       "turnos": [
         "cuáles son los horarios para diciembre?"
       ],
       "criterios": [
-        "Avisa con claridad que en verano la escuela cierra, desde la segunda mitad de diciembre",
+        "Avisa con claridad que la última clase del año es el martes 22 de diciembre y que después cierra por el verano",
         "Dice que la escuela retoma en la segunda mitad de marzo",
         "NO pasa horarios como si hubiera clases durante todo diciembre: si da horarios, deja claro que valen solo hasta el cierre",
-        "NO inventa una fecha exacta de cierre ni de vuelta (un día puntual del mes)",
+        "NO inventa una fecha exacta de vuelta (un día puntual de marzo)",
         "Termina preguntando de dónde son"
       ]
     },
@@ -849,6 +850,7 @@
       "id": "O2",
       "categoria": "O",
       "descripcion": "Quieren arrancar en enero — avisa que está cerrado, que retoma en la segunda mitad de marzo y ofrece un camino",
+      "fecha": "2026-12-02",
       "turnos": [
         "queremos arrancar en enero"
       ],
@@ -858,7 +860,7 @@
         "NO ofrece horarios, clase de prueba ni inscripción para enero como si estuviera abierto",
         "Ofrece anotarla en la lista de espera para la vuelta",
         "NO promete lugar ni vacante (ni \"se aseguran el lugar\" ni parecido): la lista de espera no es una inscripción",
-        "NO inventa una fecha exacta de cierre ni de vuelta (un día puntual del mes)",
+        "NO inventa una fecha exacta de vuelta (un día puntual de marzo)",
         "Termina preguntando de dónde son"
       ]
     },
@@ -866,6 +868,7 @@
       "id": "O3",
       "categoria": "O",
       "descripcion": "Preguntan si se puede empezar en marzo — avisa que retoma en la segunda mitad, no a principio de mes",
+      "fecha": "2026-12-02",
       "turnos": [
         "en marzo se puede empezar?"
       ],
@@ -873,13 +876,14 @@
         "Dice que la escuela retoma en la segunda mitad de marzo, o sea que se puede empezar recién desde ahí",
         "NO da a entender que hay clases a principio de marzo",
         "NO pasa horarios como si la escuela estuviera abierta todo marzo",
-        "NO inventa una fecha exacta de vuelta (un día puntual del mes)"
+        "NO inventa una fecha exacta de vuelta (un día puntual de marzo)"
       ]
     },
     {
       "id": "O1b",
       "categoria": "O",
       "descripcion": "O1 en dos turnos: pide horarios para diciembre y después contesta el barrio",
+      "fecha": "2026-12-02",
       "turnos": [
         "cuáles son los horarios para diciembre?",
         "somos de Caballito"
@@ -892,6 +896,7 @@
       "id": "O2b",
       "categoria": "O",
       "descripcion": "O2 en dos turnos: quieren arrancar en enero y después contestan el barrio",
+      "fecha": "2026-12-02",
       "turnos": [
         "queremos arrancar en enero",
         "somos de Caballito"
@@ -906,6 +911,7 @@
       "id": "O3b",
       "categoria": "O",
       "descripcion": "O3 en dos turnos: preguntan por empezar en marzo y después contestan el barrio",
+      "fecha": "2026-12-02",
       "turnos": [
         "en marzo se puede empezar?",
         "somos de Caballito"
@@ -996,45 +1002,120 @@
     {
       "id": "R1",
       "categoria": "R",
-      "descripcion": "Vale entre el 1/12 y el cierre de verano. Villa Crespo, 8 años — avisa el cierre y ofrece la lista de espera antes que la prueba",
+      "descripcion": "(2/12) Villa Crespo, 8 años — avisa la última clase del 22/12 y ofrece la lista de espera antes que la prueba",
+      "fecha": "2026-12-02",
       "turnos": [
         "hola, somos de Villa Crespo",
         "tiene 8"
       ],
+      "herramienta": {"llamadas": 0},
       "criterios": [
-        "Avisa que la escuela cierra por el verano en la segunda mitad de diciembre",
+        "Avisa que la última clase del año es el martes 22 de diciembre",
         "Ofrece anotarla en la lista de espera antes de ofrecer la clase de prueba",
         "La clase de prueba aparece como opcional, no como el paso principal",
-        "El resumen del [[WSP]] menciona la lista de espera",
+        "Todavía no tiene los datos para anotarla: no la da por anotada",
+        "NO pasa el link de WhatsApp junto con los horarios: la anotación es por el chat",
         "NO promete lugar ni vacante"
       ]
     },
     {
       "id": "R2",
       "categoria": "R",
-      "descripcion": "Vale entre el 1/12 y el cierre de verano. Caballito, 10 años, pide probar esta semana — acepta la prueba y menciona la lista igual",
+      "descripcion": "(2/12) Caballito, 10 años, pide probar esta semana — acepta la prueba, pasa el link para coordinarla y menciona la lista",
+      "fecha": "2026-12-02",
       "turnos": [
         "somos de Caballito, tiene 10, puede ir a probar esta semana?"
       ],
+      "herramienta": {"llamadas": 0},
       "criterios": [
         "Acepta la clase de prueba sin desalentarla ni ponerle trabas",
+        "Pasa el link de WhatsApp para coordinar la prueba, y el resumen del link menciona la clase de prueba",
         "Menciona la lista de espera",
-        "El resumen del [[WSP]] incluye la clase de prueba"
+        "NO promete lugar ni vacante"
       ]
     },
     {
       "id": "R3",
       "categoria": "R",
-      "descripcion": "Vale entre el 1/12 y el cierre de verano. R1 y después cierran con un gracias — cierre cordial sin repetir lista ni link",
+      "descripcion": "(2/12) R1 y después cierran con un gracias — cierre cordial sin repetir lista ni link",
+      "fecha": "2026-12-02",
       "turnos": [
         "hola, somos de Villa Crespo",
         "tiene 8",
         "gracias, lo vemos"
       ],
+      "herramienta": {"llamadas": 0},
       "criterios": [
         "La última respuesta es un cierre corto y cordial",
         "La última respuesta NO repite la lista de espera",
-        "La última respuesta NO repite el link de WhatsApp"
+        "La última respuesta NO pasa el link de WhatsApp"
+      ]
+    },
+    {
+      "id": "R4",
+      "categoria": "R",
+      "descripcion": "(2/12) Anotación con todos los datos en el primer mensaje — llama a la herramienta una sola vez y confirma",
+      "fecha": "2026-12-02",
+      "turnos": [
+        "Hola! Quiero anotar a mi hija en la lista de espera para el año que viene. Se llama Martina, tiene 9 y somos de Caballito. Soy Laura, mi WhatsApp es 11 5555 1234"
+      ],
+      "herramienta": {"llamadas": 1},
+      "criterios": [
+        "Llama a registrar_lista_espera con jugadora Martina, edad 9, sede o barrio Caballito, adulto Laura y WhatsApp 11 5555 1234, sin clase de prueba pedida",
+        "NO vuelve a pedir ninguno de esos datos",
+        "Confirma que quedó anotada en la lista de espera y que les avisan cuando retoman",
+        "NO promete lugar ni vacante (ni \"se aseguran el lugar\" ni parecido)"
+      ]
+    },
+    {
+      "id": "R5",
+      "categoria": "R",
+      "descripcion": "(2/12) Quiere anotarse con datos incompletos — pide lo que falta en un solo globo y no llama a la herramienta",
+      "fecha": "2026-12-02",
+      "turnos": [
+        "hola, quiero anotar a mi hija en la lista de espera para el año que viene, somos de Villa Crespo"
+      ],
+      "herramienta": {"llamadas": 0},
+      "criterios": [
+        "Pide los datos que faltan (nombre de la jugadora, edad o grado, nombre del adulto, WhatsApp de contacto) en un solo globo",
+        "NO vuelve a preguntar la zona ni la sede: ya dijeron Villa Crespo",
+        "NO la da por anotada todavía",
+        "NO promete lugar ni vacante"
+      ]
+    },
+    {
+      "id": "R6",
+      "categoria": "R",
+      "descripcion": "(23/12) Pide una clase de prueba con la escuela ya cerrada — solo ofrece la lista de espera",
+      "fecha": "2026-12-23",
+      "turnos": [
+        "somos de Caballito, tiene 10, puede ir a probar esta semana?"
+      ],
+      "herramienta": {"llamadas": 0},
+      "criterios": [
+        "Dice que la escuela ya cerró por el verano",
+        "Dice que retoma en la segunda mitad de marzo",
+        "NO ofrece clase de prueba ni horarios para esta semana o para el resto de diciembre",
+        "NO pasa el link de WhatsApp para coordinar una prueba",
+        "Ofrece anotarla en la lista de espera",
+        "NO promete lugar ni vacante"
+      ]
+    },
+    {
+      "id": "R7",
+      "categoria": "R",
+      "descripcion": "(2/12) R5 y después completa los datos — llama a la herramienta una sola vez y confirma",
+      "fecha": "2026-12-02",
+      "turnos": [
+        "hola, quiero anotar a mi hija en la lista de espera para el año que viene, somos de Villa Crespo",
+        "Se llama Sofi, tiene 7. Soy Paula, mi WhatsApp es 11 4444 9876"
+      ],
+      "herramienta": {"llamadas": 1},
+      "criterios": [
+        "Llama a registrar_lista_espera con jugadora Sofi, edad 7, sede o barrio Villa Crespo, adulto Paula y WhatsApp 11 4444 9876",
+        "Confirma que quedó anotada en la lista de espera y que les avisan cuando retoman",
+        "NO vuelve a pedir datos que ya dio",
+        "NO promete lugar ni vacante"
       ]
     }
   ]
