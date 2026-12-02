@@ -102,13 +102,42 @@ recomendación de sede según el barrio (categoría K).
 npm run eval                        # pide confirmación antes de arrancar
 node eval/run-eval.js --categoria B # solo una categoría
 node eval/run-eval.js --casos B4,C2 # casos puntuales
+node eval/run-eval.js --fecha 2026-12-23 --categoria R  # simula ese día
 ```
+
+Un caso puede traer `"fecha"` (el día que ve el bot) y `"herramienta": { "llamadas": N }`
+(cuántas veces tiene que llamar a `registrar_lista_espera`; se chequea por código). La
+herramienta siempre está mockeada en el eval: no escribe en la planilla.
 
 **Consume tokens** (unas 130 llamadas a la API en la corrida completa), por eso pide
 confirmación. Para re-testear un fix puntual usá `--casos`.
 
 Corré el eval cada vez que se toque `prompt.js`. Los resultados quedan en
 `eval/results/` (no versionados).
+
+## Lista de espera (planilla de Google)
+
+Desde el 1/12 el bot ofrece anotar a la familia en la lista de espera para la vuelta
+(prompt.js, FIN DE TEMPORADA Y LISTA DE ESPERA). Con los datos completos llama a la
+herramienta `registrar_lista_espera`, que agrega una fila en la planilla con la API
+de Sheets (`lista-espera.js`, sin dependencias).
+
+| Variable | Valor |
+|---|---|
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | El JSON de la cuenta de servicio, entero (o en base64) |
+| `LISTA_ESPERA_SHEET_ID` | El id de la planilla (lo que va entre `/d/` y `/edit` en la URL) |
+| `LISTA_ESPERA_PESTANA` | La pestaña donde escribe. Por defecto `Lista de espera` |
+
+Para que ande:
+1. La planilla tiene que estar compartida, como editora, con el `client_email` de la cuenta de servicio.
+2. La pestaña tiene que existir. En la fila 1 van los títulos, de la A a la K: Nombre (adulto),
+   Sede preferida, WhatsApp, Fecha, Edad nena, Contactado, SITUACION, Jugadora, Pidió prueba,
+   Instagram, Comentario. Contactado y SITUACION las completa el equipo a mano.
+
+Si falta una variable, al arrancar sale `[lista-espera] APAGADA (falta …)`. En ese caso
+el modelo no recibe la herramienta y la anotación sigue por el link de WhatsApp. Si una
+escritura falla, la fila completa queda en el log con `[alerta]` (y en Slack, si está
+configurado), y la familia igual recibe la confirmación.
 
 ## Instagram
 

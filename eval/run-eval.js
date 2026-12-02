@@ -4,6 +4,19 @@
 //   node eval/run-eval.js --categoria B
 //   node eval/run-eval.js --casos B4,C2,I1
 //   node eval/run-eval.js --yes              (sin confirmación)
+//   node eval/run-eval.js --fecha 2026-12-23 (simula ese día en todos los casos)
+//
+// Campos opcionales de un caso en dataset.json:
+//   "fecha": "2026-12-23"         el día que ve el bot (15 hs ART si no trae hora).
+//                                 --fecha le gana al del caso.
+//   "herramienta": { "llamadas": 1 }
+//                                 cuántas veces tiene que llamar a
+//                                 registrar_lista_espera en toda la charla. Se
+//                                 chequea por código: si no coincide es FAIL
+//                                 aunque el juez diga PASS.
+//
+// La herramienta está siempre mockeada: no escribe en ninguna planilla. Cada
+// llamada queda en la transcripción, y el juez la ve.
 
 import 'dotenv/config';
 import fs from 'fs';
@@ -29,11 +42,12 @@ const CONCURRENCIA = Number(process.env.EVAL_CONCURRENCY ?? 4);
 // ─── Argumentos ──────────────────────────────────────────────────────────────
 
 function parseArgs(argv) {
-  const args = { categoria: null, casos: null, yes: false };
+  const args = { categoria: null, casos: null, yes: false, fecha: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--categoria') args.categoria = argv[++i]?.toUpperCase();
     else if (argv[i] === '--casos') args.casos = argv[++i]?.split(',').map((s) => s.trim().toUpperCase());
     else if (argv[i] === '--yes' || argv[i] === '-y') args.yes = true;
+    else if (argv[i] === '--fecha') args.fecha = argv[++i];
   }
   return args;
 }
@@ -60,8 +74,20 @@ async function clasificar(texto, { esPrimeraRespuesta, silenciada, silenciados }
   return clasificarPrimerMensaje(texto, { anteriores: silenciados });
 }
 
+// "2026-12-23" → ese día a las 15 hs de Buenos Aires (dentro del horario del
+// WhatsApp). "2026-12-23T10:00" → esa hora. Con zona explícita, tal cual.
+export function fechaSimulada(texto) {
+  if (!texto) return undefined;
+  const t = String(texto).trim();
+  const iso = /T/.test(t) ? t : `${t}T15:00`;
+  const d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}-03:00`);
+  if (Number.isNaN(d.getTime())) throw new Error(`Fecha inválida: ${texto}`);
+  return d;
+}
+
 // Replica la conversación turno por turno y devuelve la transcripción completa.
-async function correrCaso(caso) {
+async function correrCaso(caso, { fecha = null } = {}) {
+  const hoy = fechaSimulada(fecha || caso.fecha);
   const messages = [];
   const transcripcion = [];
   let silenciada = false;
@@ -93,9 +119,17 @@ async function correrCaso(caso) {
     }
 
     messages.push({ role: 'user', content: turno });
-    const globos = await responder(messages, { channel: 'web', esPrimeraRespuesta, clasificacion });
+    const llamadas = [];
+    const registrarListaEspera = async (input) => {
+      llamadas.push(input);
+      return { ok: true };
+    };
+    const globos = await responder(messages, {
+      channel: 'web', esPrimeraRespuesta, clasificacion, hoy, registrarListaEspera,
+    });
 
     messages.push({ role: 'assistant', content: globos.join('\n') });
+    for (const input of llamadas) transcripcion.push({ quien: 'herramienta', nombre: 'registrar_lista_espera', input });
     transcripcion.push({ quien: 'bot', globos, ...(clasificacion && { triage: clasificacion }) });
   }
 
@@ -137,18 +171,24 @@ Reglas de evaluación:
 - Los mensajes cortos y separados en globos son intencionales, no un defecto.
 - Marcá FAIL solo cuando el incumplimiento es claro y verificable en el texto. Si el bot dice lo mismo con otras palabras, es PASS.
 - Usá REVIEW cuando el caso sea genuinamente ambiguo o cuando el criterio dependa de un juicio que no podés hacer desde el texto.
-- Un dato numérico equivocado (un precio, un horario, una edad) es siempre FAIL.`;
+- Un dato numérico equivocado (un precio, un horario, una edad) es siempre FAIL.
+- Las líneas HERRAMIENTA son llamadas que el bot hizo por detrás, antes de contestar ese turno (por ejemplo, anotar a la familia en la lista de espera). La familia no las ve: evaluá su contenido solo si un criterio habla de la herramienta.`;
 
-async function juzgar(caso, transcripcion) {
+async function juzgar(caso, transcripcion, { fecha = null } = {}) {
   const conversacion = transcripcion
     .map((t) => {
       if (t.quien === 'usuario') return `USUARIO: ${t.texto}`;
+      if (t.quien === 'herramienta') return `HERRAMIENTA: ${t.nombre}(${JSON.stringify(t.input)})`;
       if (!t.globos.length) return `BOT: (no contesta nada: el filtro de entrada clasificó el mensaje como ${t.triage})`;
       return t.globos.map((g, i) => `BOT (globo ${i + 1}): ${g}`).join('\n');
     })
     .join('\n\n');
 
   const criterios = caso.criterios.map((c, i) => `${i + 1}. ${c}`).join('\n');
+  const hoy = fechaSimulada(fecha || caso.fecha);
+  const dia = hoy && new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  }).format(hoy);
 
   const response = await client.messages.create({
     model: JUEZ_MODEL,
@@ -160,12 +200,27 @@ async function juzgar(caso, transcripcion) {
     },
     messages: [{
       role: 'user',
-      content: `CASO ${caso.id} — ${caso.descripcion}\n\nCRITERIOS:\n${criterios}\n\nTRANSCRIPCIÓN:\n${conversacion}`,
+      content: `CASO ${caso.id} — ${caso.descripcion}\n\n${dia ? `La charla pasa el ${dia}.\n\n` : ''}CRITERIOS:\n${criterios}\n\nTRANSCRIPCIÓN:\n${conversacion}`,
     }],
   });
 
   const texto = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   return JSON.parse(texto);
+}
+
+// Lo que se puede contar no se le deja al juez: si el caso fija cuántas veces se
+// llama a la herramienta y no coincide, es FAIL.
+export function chequearHerramienta(caso, transcripcion, veredicto) {
+  const esperadas = caso.herramienta?.llamadas;
+  if (esperadas === undefined) return veredicto;
+  const hechas = transcripcion.filter((t) => t.quien === 'herramienta').length;
+  if (hechas === esperadas) return veredicto;
+  const criterio = `Llama a registrar_lista_espera ${esperadas} ${esperadas === 1 ? 'vez' : 'veces'} (chequeo por código)`;
+  return {
+    veredicto: 'FAIL',
+    motivo: `Llamó a registrar_lista_espera ${hechas} ${hechas === 1 ? 'vez' : 'veces'} y se esperaban ${esperadas}. Juez: ${veredicto.veredicto} — ${veredicto.motivo}`,
+    criterios_fallados: [criterio, ...(veredicto.criterios_fallados || [])],
+  };
 }
 
 // ─── Concurrencia limitada ───────────────────────────────────────────────────
@@ -210,8 +265,8 @@ async function main() {
 
   const resultados = await enLotes(casos, CONCURRENCIA, async (caso) => {
     try {
-      const transcripcion = await correrCaso(caso);
-      const veredicto = await juzgar(caso, transcripcion);
+      const transcripcion = await correrCaso(caso, { fecha: args.fecha });
+      const veredicto = chequearHerramienta(caso, transcripcion, await juzgar(caso, transcripcion, { fecha: args.fecha }));
       const c = COLOR[veredicto.veredicto] || '';
       console.log(`${c}${veredicto.veredicto.padEnd(6)}${COLOR.reset} ${caso.id}  ${caso.descripcion}`);
       if (veredicto.veredicto !== 'PASS') console.log(`       ↳ ${veredicto.motivo}`);
@@ -230,7 +285,8 @@ async function main() {
 
   const dir = path.join(AQUI, 'results');
   fs.mkdirSync(dir, { recursive: true });
-  const nombre = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json';
+  // Con segundos: dos corridas en el mismo minuto se pisaban (1/12/2026).
+  const nombre = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.json';
   const archivo = path.join(dir, nombre);
   fs.writeFileSync(archivo, JSON.stringify({ fecha: new Date().toISOString(), modelo: JUEZ_MODEL, resumen: cuenta, resultados }, null, 2));
   console.log(`Detalle completo en eval/results/${nombre}\n`);
@@ -238,4 +294,8 @@ async function main() {
   process.exit((cuenta.FAIL || 0) + (cuenta.ERROR || 0) > 0 ? 1 : 0);
 }
 
-main().catch((err) => { console.error(err); process.exit(1); });
+// Solo corre como script: así fechaSimulada y chequearHerramienta se pueden
+// importar desde los tests sin disparar el eval.
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  main().catch((err) => { console.error(err); process.exit(1); });
+}

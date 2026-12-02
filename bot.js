@@ -9,6 +9,7 @@ import {
 } from './prompt.js';
 import { guardarResumen, buscarResumen } from './wsp-links.js';
 import { CONTACTO_WSP } from './contacto.js';
+import { HERRAMIENTA_LISTA_ESPERA } from './lista-espera.js';
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -278,9 +279,9 @@ export async function clasificarPrimerMensaje(texto, { anteriores = [] } = {}) {
 const WSP_DESDE = Number(process.env.WSP_HORA_DESDE ?? 9);
 const WSP_HASTA = Number(process.env.WSP_HORA_HASTA ?? 22);
 
-function ahora() {
+// `hoy` lo pasa el eval para simular otro día (el cierre del 22/12, por ejemplo).
+function ahora(d = new Date()) {
   const timeZone = process.env.BOT_TZ || 'America/Argentina/Buenos_Aires';
-  const d = new Date();
   const fecha = new Intl.DateTimeFormat('es-AR', {
     timeZone, year: 'numeric', month: 'long', day: 'numeric',
   }).format(d);
@@ -296,53 +297,115 @@ function notaHorarioWsp(hora) {
     : `A esta hora NO están atendiendo el WhatsApp. Al derivar NO prometas respuesta inmediata: decile que le van a responder mañana a partir de las ${WSP_DESDE} de la mañana.`;
 }
 
+// Sin la planilla configurada (server.js loguea "[lista-espera] APAGADA"), el
+// modelo no recibe la herramienta y la anotación sigue yendo como hasta el 2/12:
+// en el resumen del link de WhatsApp. Va en el bloque que cambia, no en el prompt
+// cacheado.
+export const NOTA_SIN_LISTA =
+  'Hoy no tenés la herramienta registrar_lista_espera. Si la familia quiere anotarse en la lista de espera, no le pidas datos: ' +
+  'dejale el link con la marca [[WSP: ...]] y que el resumen diga que quieren anotarse en la lista de espera, con el nombre, la edad o el grado y la sede.';
+
+// La primera respuesta del modelo sale detrás de la presentación y se recorta a
+// MAX_GLOBOS - 1 globos (recortarSinPerderLink). Sin avisarle, el modelo arma 3 y
+// el tercero se pierde: era justo el que ofrecía la lista de espera (eval R6,
+// 2/12/2026). Va en el bloque que cambia, no en el prompt cacheado.
+export const NOTA_PRIMERA_RESPUESTA =
+  `Esta respuesta sale después de la presentación automática: usá como máximo ${Math.max(1, MAX_GLOBOS - 1)} globos.`;
+
+// Vueltas de herramienta por respuesta. Con una sola herramienta alcanza con 2;
+// el tope está para que un modelo que la llama en loop no queme tokens.
+const MAX_VUELTAS = 4;
+
 // Devuelve un array de globos de chat listos para enviar.
-export async function runBot(messages, { channel = 'web', origen = null } = {}) {
-  const { fecha, hora } = ahora();
+//   hoy:                  Date para simular otro día (eval). Por defecto, ahora.
+//   registrarListaEspera: async (input) => resultado. Si no viene, el modelo no
+//                         recibe la herramienta (ver NOTA_SIN_LISTA).
+//   trasPresentacion:     la respuesta va detrás de la presentación y se recorta
+//                         (ver NOTA_PRIMERA_RESPUESTA).
+export async function runBot(messages, {
+  channel = 'web', origen = null, hoy = undefined, registrarListaEspera = null, trasPresentacion = false,
+} = {}) {
+  const { fecha, hora } = ahora(hoy);
   const contexto = origen === 'anuncio' ? NOTA_ANUNCIO : '';
+  const sinLista = registrarListaEspera ? '' : ` ${NOTA_SIN_LISTA}`;
+  const primera = trasPresentacion ? ` ${NOTA_PRIMERA_RESPUESTA}` : '';
 
   // El prompt estable va primero y con cache_control: son ~5k tokens que antes se
   // mandaban enteros en cada mensaje, y así las lecturas salen a 0,1x del precio.
   // Todo lo que cambia (la hora, el contexto de anuncio) va DESPUÉS del breakpoint:
   // si fuera antes —como estaba— el prefijo cambiaría cada hora y el cache no
-  // pegaría nunca.
+  // pegaría nunca. Las tools se renderizan antes que el system, así que este
+  // breakpoint las cubre también.
   const system = [
     { type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
     {
       type: 'text',
-      text: `${contexto}Hoy es ${fecha} y son las ${String(hora).padStart(2, '0')} hs. ${notaHorarioWsp(hora)}`,
+      text: `${contexto}Hoy es ${fecha} y son las ${String(hora).padStart(2, '0')} hs. ${notaHorarioWsp(hora)}${sinLista}${primera}`,
     },
   ];
 
-  const response = await crearMensaje({
-    model: MODEL,
-    max_tokens: 8192,
-    system,
-    messages,
-    output_config: { effort: EFFORT },
-  });
+  // Bucle de tool use, con el de floridaAventuraBot (registrar_prereserva) de
+  // modelo. El texto de todas las vueltas se junta: si el modelo escribe algo
+  // antes de llamar a la herramienta, no se pierde.
+  const actuales = [...messages];
+  const textos = [];
+  for (let vuelta = 1; ; vuelta++) {
+    if (vuelta > MAX_VUELTAS) {
+      console.error(`[bot:${channel}] ${MAX_VUELTAS} vueltas de herramienta sin terminar — corto`);
+      break;
+    }
 
-  // Con el cache andando, la primera llamada escribe y las siguientes leen a ~0,1x.
-  // Si cache_read queda en 0 llamada tras llamada, algo se volvió a meter arriba del
-  // breakpoint (una fecha, una hora, un id) y hay que sacarlo de ahí.
-  if (process.env.BOT_DEBUG_CACHE === 'true') {
-    const u = response.usage;
-    console.log(`[cache:${channel}] write=${u.cache_creation_input_tokens ?? 0} read=${u.cache_read_input_tokens ?? 0} sin_cachear=${u.input_tokens}`);
+    const response = await crearMensaje({
+      model: MODEL,
+      max_tokens: 8192,
+      system,
+      messages: actuales,
+      ...(registrarListaEspera ? { tools: [HERRAMIENTA_LISTA_ESPERA] } : {}),
+      output_config: { effort: EFFORT },
+    });
+
+    // Con el cache andando, la primera llamada escribe y las siguientes leen a ~0,1x.
+    // Si cache_read queda en 0 llamada tras llamada, algo se volvió a meter arriba del
+    // breakpoint (una fecha, una hora, un id) y hay que sacarlo de ahí.
+    if (process.env.BOT_DEBUG_CACHE === 'true') {
+      const u = response.usage;
+      console.log(`[cache:${channel}] write=${u.cache_creation_input_tokens ?? 0} read=${u.cache_read_input_tokens ?? 0} sin_cachear=${u.input_tokens}`);
+    }
+
+    // Un rechazo llega como HTTP 200 con content vacío: hay que mirar stop_reason
+    // antes de leer el contenido.
+    if (response.stop_reason === 'refusal') {
+      console.warn(`[bot:${channel}] Respuesta rechazada por los clasificadores`);
+      return [FALLBACK_MSG];
+    }
+
+    const texto = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+    if (texto) textos.push(texto);
+
+    const llamadas = response.content.filter((b) => b.type === 'tool_use');
+    if (response.stop_reason !== 'tool_use' || !llamadas.length) break;
+
+    // El contenido va entero (con los bloques de pensamiento, si hay): la API
+    // pide que vuelva igual que salió.
+    actuales.push({ role: 'assistant', content: response.content });
+    const resultados = [];
+    for (const llamada of llamadas) {
+      let contenido;
+      try {
+        if (llamada.name !== HERRAMIENTA_LISTA_ESPERA.name || !registrarListaEspera) {
+          throw new Error(`Herramienta desconocida: ${llamada.name}`);
+        }
+        contenido = JSON.stringify(await registrarListaEspera(llamada.input));
+      } catch (err) {
+        console.error(`[bot:${channel}] Error ejecutando ${llamada.name}:`, err.message);
+        contenido = JSON.stringify({ error: err.message });
+      }
+      resultados.push({ type: 'tool_result', tool_use_id: llamada.id, content: contenido });
+    }
+    actuales.push({ role: 'user', content: resultados });
   }
 
-  // Un rechazo llega como HTTP 200 con content vacío: hay que mirar stop_reason
-  // antes de leer el contenido.
-  if (response.stop_reason === 'refusal') {
-    console.warn(`[bot:${channel}] Respuesta rechazada por los clasificadores`);
-    return [FALLBACK_MSG];
-  }
-
-  const texto = response.content
-    .filter((b) => b.type === 'text')
-    .map((b) => b.text)
-    .join('');
-
-  const globos = separarEnGlobos(texto);
+  const globos = separarEnGlobos(textos.join('\n---\n'));
   return globos.length ? globos : [FALLBACK_MSG];
 }
 
@@ -437,16 +500,21 @@ export function esSaludoOInfo(texto) {
 
 // `clasificacion` es la etiqueta del triage (server.js la calcula para Instagram;
 // el widget web no la manda). Solo cambia algo cuando es ADULTA.
+// `hoy` y `registrarListaEspera` pasan tal cual a runBot.
 export async function responder(
   messages,
-  { channel = 'web', esPrimeraRespuesta = false, origen = null, clasificacion = null } = {},
+  {
+    channel = 'web', esPrimeraRespuesta = false, origen = null, clasificacion = null,
+    hoy = undefined, registrarListaEspera = null,
+  } = {},
 ) {
   const primerMensaje = messages.find((m) => m.role === 'user')?.content ?? '';
   const deAnuncio = origen === 'anuncio'
     || (esPrimeraRespuesta && esRespuestaDeAnuncio(primerMensaje));
+  const extra = { hoy, registrarListaEspera };
 
   if (!esPrimeraRespuesta) {
-    return runBot(messages, { channel, origen: deAnuncio ? 'anuncio' : null });
+    return runBot(messages, { channel, origen: deAnuncio ? 'anuncio' : null, ...extra });
   }
 
   // Viene del anuncio: la presentación sobra, ya la vio ahí. Contesta el modelo,
@@ -454,7 +522,7 @@ export async function responder(
   // la presentación, que es la que dice que es una asistente virtual, el aviso va
   // adelante del primer globo (en el mismo, para no sumar mensajes).
   if (deAnuncio) {
-    const [primero, ...resto] = await runBot(messages, { channel, origen: 'anuncio' });
+    const [primero, ...resto] = await runBot(messages, { channel, origen: 'anuncio', ...extra });
     return [juntarAdelante(AVISO_ASISTENTE_ANUNCIO, primero), ...resto];
   }
 
@@ -469,7 +537,7 @@ export async function responder(
   // Ya nos dijeron la zona, es una adulta o trae una pregunta concreta: sacamos la
   // pregunta de la apertura, dejamos la presentación y que siga el modelo (si no
   // sabe la zona, la pregunta él). Le recortamos un globo para no abrumar.
-  const respuesta = await runBot(messages, { channel });
+  const respuesta = await runBot(messages, { channel, ...extra, trasPresentacion: true });
   return [
     MENSAJES_APERTURA[0],
     ...recortarSinPerderLink(respuesta, { conservarPregunta: !mencionaZona(primerMensaje) }),

@@ -10,6 +10,7 @@ import { buscarResumen } from './wsp-links.js';
 import { crearAgrupador } from './agrupar.js';
 import { crearAlertas } from './alertas.js';
 import { crearTokenIg } from './ig-token.js';
+import { crearListaEspera } from './lista-espera.js';
 
 const app = express();
 
@@ -90,7 +91,10 @@ const chatWeb = async (req, res) => {
         ? { ...m, content: ocultarLinkWsp(m.content) }
         : m
     );
-    const globos = await responder(historial, { channel: 'web', esPrimeraRespuesta });
+    const globos = await responder(historial, {
+      channel: 'web', esPrimeraRespuesta,
+      registrarListaEspera: registradorListaEspera('web', '(chat web)'),
+    });
     clearTimeout(timeoutId);
     if (res.headersSent) return;
     console.log(`[/chat] Respondiendo con ${globos.length} mensajes`);
@@ -238,6 +242,23 @@ const { alertar, conSlack } = crearAlertas({
   webhookUrl: process.env.SLACK_WEBHOOK_URL,
   bot: 'Futbol Queens',
 });
+
+// La herramienta registrar_lista_espera escribe una fila en la planilla de Google
+// (ver lista-espera.js). Si falta alguna variable, el modelo no la recibe y la
+// anotación sigue yendo por el link de WhatsApp, como hasta el 2/12/2026.
+const listaEspera = crearListaEspera({
+  credencialesJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON,
+  sheetId: process.env.LISTA_ESPERA_SHEET_ID,
+  pestana: process.env.LISTA_ESPERA_PESTANA,
+  alertar,
+});
+
+// Lo que recibe responder(): la herramienta con el canal y el usuario ya puestos,
+// o null si la planilla no está configurada.
+function registradorListaEspera(canal, usuario) {
+  if (!listaEspera.configurado) return null;
+  return (datos) => listaEspera.registrar(datos, { canal, usuario });
+}
 const igToken = crearTokenIg({
   envToken: process.env.IG_ACCESS_TOKEN,
   base: process.env.IG_GRAPH_BASE || 'https://graph.instagram.com/v21.0',
@@ -577,6 +598,7 @@ async function responderIg(senderId, session, text, esPrimeraRespuesta, clasific
   try {
     globos = await responder(session.messages, {
       channel: 'instagram', esPrimeraRespuesta, origen: session.origen, clasificacion,
+      registrarListaEspera: registradorListaEspera('instagram', senderId),
     });
   } catch (err) {
     console.error('[ig] responder error:', err.message);
@@ -768,6 +790,9 @@ app.listen(PORT, () => {
     ? 'ACTIVOS'
     : 'APAGADOS (producción; WIDGET_WEB=true los prende)'}`);
   console.log(`[avisos] Slack: ${conSlack ? 'activos' : 'APAGADOS (falta SLACK_WEBHOOK_URL), solo quedan en el log'}`);
+  console.log(listaEspera.configurado
+    ? `[lista-espera] Activa: planilla ${process.env.LISTA_ESPERA_SHEET_ID}, pestaña "${listaEspera.pestana}"`
+    : `[lista-espera] APAGADA (falta ${listaEspera.faltan.join(', ')}): la anotación sigue por el link de WhatsApp`);
   // Refresca el token si toca y revisa cuánto le queda: a los 30 s y una vez por día.
   igToken.iniciar();
 });
